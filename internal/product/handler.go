@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/rkmangalp/ordersys/internal/auth"
 )
 
 // Handler handles HTTP requests for products
@@ -23,10 +24,10 @@ func NewHandler(service *Service) *Handler {
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Route("/products", func(r chi.Router) {
 		r.Get("/", h.ListProducts)
-		r.Post("/", h.CreateProduct)
+		r.With(auth.RequireRole("admin")).Post("/", h.CreateProduct)
 		r.Get("/{id}", h.GetProduct)
-		r.Put("/{id}", h.UpdateProduct)
-		r.Delete("/{id}", h.DeleteProduct)
+		r.With(auth.RequireRole("admin")).Put("/{id}", h.UpdateProduct)
+		r.With(auth.RequireRole("admin")).Delete("/{id}", h.DeleteProduct)
 	})
 }
 

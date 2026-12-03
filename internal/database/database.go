@@ -3,6 +3,7 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"os"
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
@@ -10,34 +11,39 @@ import (
 
 // Config holds database configuration
 type Config struct {
-	Host            string
-	Port            int
-	User            string
-	Password        string
-	Database        string
-	MaxOpenConns    int
-	MaxIdleConns    int
-	ConnMaxLifetime time.Duration
-	ConnMaxIdleTime time.Duration
+	ConnectionString string
+	Host             string
+	Port             int
+	User             string
+	Password         string
+	Database         string
+	MaxOpenConns     int
+	MaxIdleConns     int
+	ConnMaxLifetime  time.Duration
+	ConnMaxIdleTime  time.Duration
 }
 
 // DefaultConfig returns a config with sensible defaults for local development
 func DefaultConfig() Config {
 	return Config{
-		Host:            "localhost",
-		Port:            3307,
-		User:            "root",
-		Password:        "",
-		Database:        "ordersys",
-		MaxOpenConns:    25,
-		MaxIdleConns:    5,
-		ConnMaxLifetime: 5 * time.Minute,
-		ConnMaxIdleTime: 1 * time.Minute,
+		ConnectionString: os.Getenv("DATABASE_DSN"),
+		Host:             "localhost",
+		Port:             3307,
+		User:             "root",
+		Password:         "",
+		Database:         "ordersys",
+		MaxOpenConns:     25,
+		MaxIdleConns:     5,
+		ConnMaxLifetime:  5 * time.Minute,
+		ConnMaxIdleTime:  1 * time.Minute,
 	}
 }
 
 // DSN returns the Data Source Name for MySQL
 func (c Config) DSN() string {
+	if c.ConnectionString != "" {
+		return c.ConnectionString
+	}
 	return fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?parseTime=true&multiStatements=true",
 		c.User, c.Password, c.Host, c.Port, c.Database)
 }
@@ -57,6 +63,7 @@ func NewConnection(cfg Config) (*sql.DB, error) {
 
 	// Verify connection
 	if err := db.Ping(); err != nil {
+		db.Close()
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 

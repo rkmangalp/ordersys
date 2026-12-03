@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 )
 
 //go:embed migrations/*.sql
@@ -19,20 +19,36 @@ func main() {
 		log.Fatal("Usage: migrate [up|down]")
 	}
 
-	// Database connection
-	dsn := "root:@tcp(localhost:3307)/ordersys?parseTime=true&multiStatements=true"
+	dsn := os.Getenv("DATABASE_DSN")
+	if dsn == "" {
+		dsn = "root:@tcp(localhost:3307)/ordersys?parseTime=true&multiStatements=true"
+	}
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		log.Fatal("Invalid DATABASE_DSN")
+	}
+	if cfg.DBName == "" {
+		log.Fatal("DATABASE_DSN must name a database")
+	}
+	dbName := cfg.DBName
+	cfg.DBName = ""
+	bootstrap, err := sql.Open("mysql", cfg.FormatDSN())
+	if err != nil {
+		log.Fatal("Unable to initialize database connection")
+	}
+	if _, err = bootstrap.Exec("CREATE DATABASE IF NOT EXISTS `" + strings.ReplaceAll(dbName, "`", "``") + "`"); err != nil {
+		log.Fatalf("Failed to create database: %v", err)
+	}
+	bootstrap.Close()
+	cfg.DBName = dbName
+	cfg.ParseTime = true
+	dsn = cfg.FormatDSN()
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer db.Close()
 
-	// Ensure database exists
-	if _, err := db.Exec(`CREATE DATABASE IF NOT EXISTS ordersys`); err != nil {
-		log.Fatalf("Failed to create database: %v", err)
-	}
-
-	// Create migrations tracking table
 	if _, err := db.Exec(`
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			version VARCHAR(255) PRIMARY KEY,
@@ -53,7 +69,6 @@ func main() {
 }
 
 func runMigrationsUp(db *sql.DB) {
-	// Read all .up.sql files from embedded migrations
 	entries, err := migrationFiles.ReadDir("migrations")
 	if err != nil {
 		log.Fatalf("Failed to read migrations dir: %v", err)
@@ -70,17 +85,14 @@ func runMigrationsUp(db *sql.DB) {
 	for _, file := range upFiles {
 		version := strings.TrimSuffix(file, ".up.sql")
 
-		// Check if already applied
 		var exists bool
 		err := db.QueryRow(`SELECT 1 FROM schema_migrations WHERE version = ?`, version).Scan(&exists)
 		if err == sql.ErrNoRows {
-			// Not applied, run it
 			content, err := migrationFiles.ReadFile("migrations/" + file)
 			if err != nil {
 				log.Fatalf("Failed to read migration %s: %v", file, err)
 			}
 
-			// Split by semicolon and execute each statement
 			statements := splitStatements(string(content))
 			tx, err := db.Begin()
 			if err != nil {
@@ -98,7 +110,6 @@ func runMigrationsUp(db *sql.DB) {
 				}
 			}
 
-			// Record migration
 			if _, err := tx.Exec(`INSERT INTO schema_migrations (version) VALUES (?)`, version); err != nil {
 				tx.Rollback()
 				log.Fatalf("Failed to record migration %s: %v", version, err)
@@ -119,7 +130,6 @@ func runMigrationsUp(db *sql.DB) {
 }
 
 func runMigrationsDown(db *sql.DB) {
-	// Get applied migrations in reverse order
 	rows, err := db.Query(`SELECT version FROM schema_migrations ORDER BY applied_at DESC`)
 	if err != nil {
 		log.Fatalf("Failed to query migrations: %v", err)
@@ -174,7 +184,6 @@ func runMigrationsDown(db *sql.DB) {
 }
 
 func splitStatements(sql string) []string {
-	// Simple split by semicolon - works for our migration files
 	var statements []string
 	var current strings.Builder
 	inString := false
