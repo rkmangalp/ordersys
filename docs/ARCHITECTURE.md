@@ -1,93 +1,56 @@
-# Architecture Document
+# OrderSys architecture
 
-## Current Architecture (Phase 1)
+Updated 2026-12-02. Modular monolith in Go, with MySQL persistence and a React/Vite browser UI. Current domain scope is products and user accounts; orders, warehouses, inventory movement and shipments remain future work.
 
-```
-┌─────────────────────────────────────┐
-│           main.go                   │
-│  ┌───────────────────────────────┐  │
-│  │      http.Server              │  │
-│  │  ┌─────────────────────────┐  │  │
-│  │  │    http.ServeMux        │  │  │
-│  │  │  ┌───────────────────┐  │  │  │
-│  │  │  │ loggingMiddleware │  │  │  │
-│  │  │  └─────────┬─────────┘  │  │  │
-│  │  │            ▼            │  │  │
-│  │  │  ┌───────────────────┐  │  │  │
-│  │  │  │ healthHandler     │  │  │  │
-│  │  │  │ productsHandler   │  │  │  │
-│  │  │  └───────────────────┘  │  │  │
-│  │  └─────────────────────────┘  │  │
-│  └───────────────────────────────┘  │
-└─────────────────────────────────────┘
-```
+## Components
 
-### Component Responsibilities
+| Location | Responsibility |
+|---|---|
+| main.go | Composition root, newRouter, runServer, request middleware and shutdown |
+| health.go | Public healthHandler |
+| internal/database | database/sql pool, local defaults, optional DATABASE_DSN |
+| internal/product | Models/validation, HTTP handlers, service and SQL repository |
+| internal/auth | User model, signup/login/password service, session repository, HTTP handlers, auth/role/request-protection middleware, bounded rate limiter |
+| cmd/migrate/migrations | Embedded migration source: products (001), users (002), usernames and sessions (003) |
+| frontend/src/App.jsx | Signup/signin, product list/detail, account settings/password change |
+| frontend/src/api.js | JSON requests/responses, cookie credentials and CSRF request header |
+| main_test.go | Opt-in isolated MySQL and full-router integration test |
+| internal/auth/auth_test.go | HTTP/service failure cases, session lifecycle, password policy, limiter concurrency |
+| frontend/src/api.test.js | Request contract, 204, JSON/text errors and network failures |
 
-| Component | Responsibility |
-|-----------|----------------|
-| `main()` | Server lifecycle, signal handling, graceful shutdown |
-| `http.Server` | TCP listener, connection management, timeouts |
-| `http.ServeMux` | Request routing (method + path → handler) |
-| `loggingMiddleware` | Cross-cutting concern: request/response logging |
-| `healthHandler` | Liveness/readiness endpoint |
-| `productsHandler` | Placeholder for product listing |
+Go uses net/http with chi v5, database/sql/MySQL driver, UUID and x/crypto bcrypt. JWT generation from the unfinished draft was replaced with revocable opaque sessions. No GORM, Redis or task queue is introduced. Root migrations/ contains historical product SQL copies; cmd/migrate embeds its own migration directory.
 
-### Data Flow
+## Request flow
 
-```
-HTTP Request
-    │
-    ▼
-http.Server (read timeout)
-    │
-    ▼
-http.ServeMux (route match)
-    │
-    ▼
-loggingMiddleware (wrap ResponseWriter)
-    │
-    ▼
-Handler (business logic)
-    │
-    ▼
-JSON Response
-    │
-    ▼
-loggingMiddleware (log: method, path, status, duration)
-    │
-    ▼
-HTTP Response
+```text
+React form → JSON.stringify → fetch (same origin)
+  → Vite proxy in development → net/http → chi router
+  → request ID / logger / recovery / timeout / CSRF+Origin check
+  → method + versioned path → auth session middleware when protected
+  → role middleware for product writes
+  → handler Decode → service validation/business rules → repository
+  → parameterized SQL → MySQL
+  ← row/domain error ← HTTP status + Encode ← JSON.parse ← React state
 ```
 
-## Planned Evolution
+Static routes include /health and /api/v1/auth/login. Product /{id} uses a path parameter; page/page_size are query parameters. Public registration/login are bounded and rate-limited. Auth routes are mounted once under /api/v1/auth, correcting the repeated version prefix in the local draft. Router 404/405 remain plain text; auth and product handler errors are JSON. The frontend handles both formats.
 
-### Phase 2: Layered Architecture
-```
-cmd/server/main.go
-internal/
-├── handler/       # HTTP layer (request/response)
-├── service/       # Business logic
-├── repository/    # Data access
-└── model/         # Domain entities
-```
+## Authentication and authorization
 
-### Phase 3+: Modular Monolith
-```
-internal/
-├── user/
-├── product/
-├── warehouse/
-├── inventory/
-├── order/
-├── shipment/
-└── shared/        # Common: config, logging, middleware
-```
+Registration normalizes username/email, validates input, hashes the password with bcrypt and inserts a customer account. Unique DB constraints arbitrate duplicates. Login accepts username or email, compares the password hash and writes a SHA-256 hash of a random 256-bit session token to MySQL. Only the raw token goes into an HttpOnly, SameSite=Strict, host-only cookie, with Secure enabled by default. It is absent from response JSON and JavaScript storage. Sessions expire absolutely after 12 hours.
 
-## Design Principles
+Protected requests join auth_sessions to users to retrieve the current role. Customers can read products; admins can also create, update and delete them. Registration cannot choose admin. Trusted admin provisioning is manual in this learning stage. Logout deletes the current session; password change requires the old password and atomically updates its hash and deletes all sessions. Login locks and rechecks the user hash before writing a session, protecting against concurrent password changes.
 
-1. **Stdlib first** — Understand before abstracting
-2. **Explicit over implicit** — No magic, clear dependencies
-3. **Single responsibility** — Each package has one reason to change
-4. **Dependency direction** — Handler → Service → Repository (never reverse)
-5. **Interfaces at boundaries** — Define contracts where packages meet
+Mutating requests require X-Requested-With: OrderSys and, when present, an exact configured Origin. Cross-origin CORS access is not granted. The peer-IP rate limiter is in-process and bounded; reverse-proxy/distributed deployment requires a deliberate trusted-proxy and abuse-control design. Password recovery, email verification, MFA, breached-password screening and idle expiry remain future work.
+
+## Startup, configuration and checks
+
+The application opens and pings MySQL before listening on :8080. Defaults remain localhost:3307/ordersys; DATABASE_DSN optionally overrides them. Pool limits are 25 open/5 idle, with 5-minute lifetime and 1-minute idle lifetime. HTTP read/write/idle timeouts are 10/15/60 seconds; request timeout is 15 seconds and graceful shutdown allows 10 seconds. Do not trust forwarded IP headers without an explicit proxy boundary.
+
+APP_ORIGIN defaults to http://localhost:5173. Set AUTH_COOKIE_SECURE=false only for localhost HTTP. Production needs HTTPS, the exact public APP_ORIGIN and same-origin API/UI routing. See AUTHENTICATION.md for startup, endpoints, design trade-offs and exercises.
+
+Verification on 2026-12-02: Go suite and vet passed; real MySQL integration passed on an isolated server/database; frontend request tests and production build passed. The Go race detector could not run because no C compiler is installed. Browser interaction/visual verification is still pending; automated request tests and compilation do not establish visual correctness.
+
+## Evolution
+
+2026-11-27 baseline found partial auth, stale architecture docs, unused chi import and absent health handler. The 2026-12-02 slice implements the account UI/session flow and resolves those build blockers. Preserve the domain/service/repository boundaries and add complexity only when the application or a learning exercise justifies it.

@@ -38,7 +38,7 @@ cd ordersys
 go mod tidy
 
 # Run server
-go run main.go
+go run .
 
 # Test endpoints
 curl http://localhost:8080/health
@@ -79,3 +79,6 @@ ordersys/
 ## License
 
 MIT — Learning project, use freely.
+## Account UI and authentication
+
+See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) for MySQL migrations, local startup, signup/login, password changes, permissions, and tests. Product endpoints now require sign-in; writes require an administrator.

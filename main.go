@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/rkmangalp/ordersys/internal/auth"
 	"github.com/rkmangalp/ordersys/internal/database"
 	"github.com/rkmangalp/ordersys/internal/product"
 )
@@ -33,25 +34,50 @@ func main() {
 	productService := product.NewService(productRepo)
 	productHandler := product.NewHandler(productService)
 
+	authRepo := auth.NewMySQLRepository(db)
+	authService := auth.NewService(authRepo)
+	secureCookie := os.Getenv("AUTH_COOKIE_SECURE") != "false"
+	appOrigin := os.Getenv("APP_ORIGIN")
+	if appOrigin == "" {
+		appOrigin = "http://localhost:5173"
+	}
+	authHandler := auth.NewHandler(authService, secureCookie)
+
 	// -------------------------------------------------------------------------
 	// 3. ROUTER SETUP (chi)
 	// -------------------------------------------------------------------------
+	r := newRouter(productHandler, authHandler, appOrigin)
+	runServer(r)
+}
+
+func newRouter(productHandler *product.Handler, authHandler *auth.Handler, appOrigin string) http.Handler {
 	r := chi.NewRouter()
 
 	// Middleware
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(15 * time.Second))
+	r.Use(auth.ProtectRequests(appOrigin))
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "route not found", http.StatusNotFound) })
 
 	// Health endpoint (no API version)
 	r.Get("/health", healthHandler)
 
 	// API v1 routes
 	r.Route("/api/v1", func(r chi.Router) {
-		productHandler.RegisterRoutes(r)
+		// Public auth routes
+		authHandler.RegisterRoutes(r)
+		// Protected product routes (auth required)
+		r.Group(func(r chi.Router) {
+			r.Use(authHandler.Middleware)
+			productHandler.RegisterRoutes(r)
+		})
 	})
+	return r
+}
+
+func runServer(r http.Handler) {
 
 	// -------------------------------------------------------------------------
 	// 4. HTTP SERVER CONFIG
@@ -88,12 +114,4 @@ func main() {
 	}
 
 	log.Println("Server exited gracefully")
-}
-
-// healthHandler handles GET /health
-func healthHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	// Simple health response
-	_, _ = w.Write([]byte(`{"status":"ok","time":"` + time.Now().Format(time.RFC3339) + `"}`))
 }
