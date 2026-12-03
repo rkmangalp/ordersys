@@ -10,7 +10,7 @@ function PasswordField({ label, name, isNew = false, confirm = false }) {
         type="password"
         required
         autoComplete={isNew ? "new-password" : "current-password"}
-        minLength={isNew && !confirm ? 15 : undefined}
+        minLength={isNew && !confirm ? 6 : undefined}
         aria-describedby={isNew ? "password-guidance" : undefined}
       />
     </label>
@@ -389,7 +389,7 @@ export default function App() {
                     {mode === "register" && (
                       <>
                         <p className="field-help" id="password-guidance">
-                          Use a passphrase of at least 15 characters (maximum 72
+                          Use a passphrase of at least 6 characters (maximum 72
                           UTF-8 bytes). Spaces are welcome.
                         </p>
                         <PasswordField
@@ -462,7 +462,7 @@ export default function App() {
                         isNew
                       />
                       <p id="password-guidance" className="field-help">
-                        At least 15 characters, at most 72 UTF-8 bytes.
+                        At least 6 characters, at most 72 UTF-8 bytes.
                       </p>
                       <PasswordField
                         name="confirm_password"

@@ -31,8 +31,8 @@ func NewService(repo Repository) *Service {
 	return &Service{repo: repo, dummyHash: hash}
 }
 func validatePassword(password string) error {
-	if !utf8.ValidString(password) || utf8.RuneCountInString(password) < 15 || len(password) > 72 {
-		return &ValidationError{"Use at least 15 characters and at most 72 UTF-8 bytes for your password."}
+	if !utf8.ValidString(password) || utf8.RuneCountInString(password) < 6 || len(password) > 72 {
+		return &ValidationError{"Use at least 6 characters and at most 72 UTF-8 bytes for your password."}
 	}
 	return nil
 }

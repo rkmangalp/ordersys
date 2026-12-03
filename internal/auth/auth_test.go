@@ -314,6 +314,11 @@ func TestHTTPRateLimit(t *testing.T) {
 }
 
 func TestPasswordPolicyAndSerialization(t *testing.T) {
+	for _, password := range []string{"abcdef", "界界界界界界"} {
+		if err := validatePassword(password); err != nil {
+			t.Fatalf("six-character password rejected: %v", err)
+		}
+	}
 	for _, v := range []string{"short", strings.Repeat("a", 73), strings.Repeat("界", 25)} {
 		if validatePassword(v) == nil {
 			t.Fatal("invalid password accepted")
