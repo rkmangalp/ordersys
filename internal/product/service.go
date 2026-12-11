@@ -18,6 +18,7 @@ func NewService(repo Repository) *Service {
 
 // CreateProduct creates a new product
 func (s *Service) CreateProduct(ctx context.Context, req CreateProductRequest) (*Product, error) {
+	req = req.Normalized()
 	// Validate request
 	if err := req.Validate(); err != nil {
 		return nil, err
@@ -57,11 +58,8 @@ func (s *Service) GetProduct(ctx context.Context, id string) (*Product, error) {
 
 // ListProducts retrieves products with pagination
 func (s *Service) ListProducts(ctx context.Context, page, pageSize int) (*ProductListResponse, error) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 || pageSize > 100 {
-		pageSize = 20
+	if err := validatePagination(page, pageSize); err != nil {
+		return nil, err
 	}
 
 	products, total, err := s.repo.List(ctx, page, pageSize)
@@ -69,7 +67,10 @@ func (s *Service) ListProducts(ctx context.Context, page, pageSize int) (*Produc
 		return nil, err
 	}
 
-	totalPages := (total + pageSize - 1) / pageSize
+	totalPages := total / pageSize
+	if total%pageSize != 0 {
+		totalPages++
+	}
 
 	return &ProductListResponse{
 		Data: products,
@@ -84,6 +85,7 @@ func (s *Service) ListProducts(ctx context.Context, page, pageSize int) (*Produc
 
 // UpdateProduct updates a product
 func (s *Service) UpdateProduct(ctx context.Context, id string, req UpdateProductRequest) (*Product, error) {
+	req = req.Normalized()
 	if id == "" {
 		return nil, ErrProductNotFound
 	}

@@ -1,6 +1,6 @@
 # OrderSys architecture
 
-Updated 2026-12-02. Modular monolith in Go, with MySQL persistence and a React/Vite browser UI. Current domain scope is products and user accounts; orders, warehouses, inventory movement and shipments remain future work.
+Reviewed 2026-12-10. Modular monolith in Go, with MySQL persistence and a React/Vite browser UI. Current domain scope is products and user accounts; orders, warehouses, inventory movement and shipments remain future work.
 
 ## Components
 
@@ -52,5 +52,9 @@ APP_ORIGIN defaults to http://localhost:5173. Set AUTH_COOKIE_SECURE=false only 
 Verification on 2026-12-02: Go suite and vet passed; real MySQL integration passed on an isolated server/database; frontend request tests and production build passed. The Go race detector could not run because no C compiler is installed. Browser interaction/visual verification is still pending; automated request tests and compilation do not establish visual correctness.
 
 ## Evolution
+
+2026-12-10 Phase 1: product services normalize SKU/name/category by trimming surrounding Unicode whitespace before validating and checking uniqueness. Case and description formatting are preserved; optional update fields remain optional and caller-owned pointers are not mutated. Text limits count Unicode code points to match VARCHAR character limits. Product list handlers parse query strings into integers, default only omitted page/page_size to 1/20, and reject invalid/empty/repeated/malformed parameters. Services and repositories also guard pagination ranges and offset overflow. Invalid requests return 400 before product repository work. Focused HTTP/service tests cover these behaviors without a real DB. Architecture and request context propagation are preserved.
+
+Remaining phases: shared strict JSON boundary for auth/products; PUT/PATCH and null contract; empty-list [] and deterministic ordering, followed by justified filters/sorts. Product PUT still applies only supplied fields; empty lists may still serialize null and ordering has no ID tie-breaker. See VIDEO_08_11_REVIEW.md. Keep HTTP parsing/status selection in handlers, invariants in services and SQL operations in repositories.
 
 2026-11-27 baseline found partial auth, stale architecture docs, unused chi import and absent health handler. The 2026-12-02 slice implements the account UI/session flow and resolves those build blockers. Preserve the domain/service/repository boundaries and add complexity only when the application or a learning exercise justifies it.
