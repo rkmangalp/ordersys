@@ -47,7 +47,7 @@ Mutating requests require X-Requested-With: OrderSys and, when present, an exact
 
 The application opens and pings MySQL before listening on :8080. Defaults remain localhost:3307/ordersys; DATABASE_DSN optionally overrides them. Pool limits are 25 open/5 idle, with 5-minute lifetime and 1-minute idle lifetime. HTTP read/write/idle timeouts are 10/15/60 seconds; request timeout is 15 seconds and graceful shutdown allows 10 seconds. Do not trust forwarded IP headers without an explicit proxy boundary.
 
-APP_ORIGIN defaults to http://localhost:5173. Set AUTH_COOKIE_SECURE=false only for localhost HTTP. Production needs HTTPS, the exact public APP_ORIGIN and same-origin API/UI routing. See AUTHENTICATION.md for startup, endpoints, design trade-offs and exercises.
+APP_ORIGIN defaults to http://localhost:5174. Set AUTH_COOKIE_SECURE=false only for localhost HTTP. Production needs HTTPS, the exact public APP_ORIGIN and same-origin API/UI routing. See AUTHENTICATION.md for startup, endpoints, design trade-offs and exercises.
 
 Verification on 2026-12-02: Go suite and vet passed; real MySQL integration passed on an isolated server/database; frontend request tests and production build passed. The Go race detector could not run because no C compiler is installed. Browser interaction/visual verification is still pending; automated request tests and compilation do not establish visual correctness.
 
