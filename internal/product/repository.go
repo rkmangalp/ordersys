@@ -107,11 +107,8 @@ func (r *MySQLRepository) GetBySKU(ctx context.Context, sku string) (*Product, e
 
 // List retrieves products with pagination
 func (r *MySQLRepository) List(ctx context.Context, page, pageSize int) ([]Product, int, error) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 || pageSize > 100 {
-		pageSize = 20
+	if err := validatePagination(page, pageSize); err != nil {
+		return nil, 0, err
 	}
 	offset := (page - 1) * pageSize
 

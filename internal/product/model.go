@@ -1,7 +1,9 @@
 package product
 
 import (
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Product represents a product in the system
@@ -50,25 +52,25 @@ type Meta struct {
 
 // Validate validates the create request
 func (r *CreateProductRequest) Validate() error {
-	if r.SKU == "" {
+	if strings.TrimSpace(r.SKU) == "" {
 		return ErrInvalidSKU
 	}
-	if len(r.SKU) > 100 {
+	if utf8.RuneCountInString(r.SKU) > 100 {
 		return ErrSKUTooLong
 	}
-	if r.Name == "" {
+	if strings.TrimSpace(r.Name) == "" {
 		return ErrInvalidName
 	}
-	if len(r.Name) > 255 {
+	if utf8.RuneCountInString(r.Name) > 255 {
 		return ErrNameTooLong
 	}
 	if r.PriceCents <= 0 {
 		return ErrInvalidPrice
 	}
-	if r.Category == "" {
+	if strings.TrimSpace(r.Category) == "" {
 		return ErrInvalidCategory
 	}
-	if len(r.Category) > 100 {
+	if utf8.RuneCountInString(r.Category) > 100 {
 		return ErrCategoryTooLong
 	}
 	return nil
@@ -76,41 +78,65 @@ func (r *CreateProductRequest) Validate() error {
 
 // Validate validates the update request
 func (r *UpdateProductRequest) Validate() error {
-	if r.SKU != nil && *r.SKU == "" {
+	if r.SKU != nil && strings.TrimSpace(*r.SKU) == "" {
 		return ErrInvalidSKU
 	}
-	if r.SKU != nil && len(*r.SKU) > 100 {
+	if r.SKU != nil && utf8.RuneCountInString(*r.SKU) > 100 {
 		return ErrSKUTooLong
 	}
-	if r.Name != nil && *r.Name == "" {
+	if r.Name != nil && strings.TrimSpace(*r.Name) == "" {
 		return ErrInvalidName
 	}
-	if r.Name != nil && len(*r.Name) > 255 {
+	if r.Name != nil && utf8.RuneCountInString(*r.Name) > 255 {
 		return ErrNameTooLong
 	}
 	if r.PriceCents != nil && *r.PriceCents <= 0 {
 		return ErrInvalidPrice
 	}
-	if r.Category != nil && *r.Category == "" {
+	if r.Category != nil && strings.TrimSpace(*r.Category) == "" {
 		return ErrInvalidCategory
 	}
-	if r.Category != nil && len(*r.Category) > 100 {
+	if r.Category != nil && utf8.RuneCountInString(*r.Category) > 100 {
 		return ErrCategoryTooLong
 	}
 	return nil
 }
 
+// Normalized returns a copy with surrounding whitespace removed from identifiers
+// and display fields. Preserve case and free-form description formatting.
+func (r CreateProductRequest) Normalized() CreateProductRequest {
+	r.SKU = strings.TrimSpace(r.SKU)
+	r.Name = strings.TrimSpace(r.Name)
+	r.Category = strings.TrimSpace(r.Category)
+	return r
+}
+
+func (r UpdateProductRequest) Normalized() UpdateProductRequest {
+	r.SKU = trimmedOptional(r.SKU)
+	r.Name = trimmedOptional(r.Name)
+	r.Category = trimmedOptional(r.Category)
+	return r
+}
+
+func trimmedOptional(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	return &trimmed
+}
+
 // Domain errors
 var (
-	ErrInvalidSKU        = &ValidationError{Field: "sku", Message: "sku is required"}
-	ErrSKUTooLong        = &ValidationError{Field: "sku", Message: "sku must be <= 100 characters"}
-	ErrInvalidName       = &ValidationError{Field: "name", Message: "name is required"}
-	ErrNameTooLong       = &ValidationError{Field: "name", Message: "name must be <= 255 characters"}
-	ErrInvalidPrice      = &ValidationError{Field: "price_cents", Message: "price_cents must be > 0"}
-	ErrInvalidCategory   = &ValidationError{Field: "category", Message: "category is required"}
-	ErrCategoryTooLong   = &ValidationError{Field: "category", Message: "category must be <= 100 characters"}
-	ErrProductNotFound   = &NotFoundError{Resource: "product"}
-	ErrSKUAlreadyExists  = &ConflictError{Field: "sku", Message: "sku already exists"}
+	ErrInvalidSKU       = &ValidationError{Field: "sku", Message: "sku is required"}
+	ErrSKUTooLong       = &ValidationError{Field: "sku", Message: "sku must be <= 100 characters"}
+	ErrInvalidName      = &ValidationError{Field: "name", Message: "name is required"}
+	ErrNameTooLong      = &ValidationError{Field: "name", Message: "name must be <= 255 characters"}
+	ErrInvalidPrice     = &ValidationError{Field: "price_cents", Message: "price_cents must be > 0"}
+	ErrInvalidCategory  = &ValidationError{Field: "category", Message: "category is required"}
+	ErrCategoryTooLong  = &ValidationError{Field: "category", Message: "category must be <= 100 characters"}
+	ErrProductNotFound  = &NotFoundError{Resource: "product"}
+	ErrSKUAlreadyExists = &ConflictError{Field: "sku", Message: "sku already exists"}
 )
 
 // ValidationError represents a validation error
