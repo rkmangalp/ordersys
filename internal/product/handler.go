@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rkmangalp/ordersys/internal/auth"
@@ -67,18 +66,10 @@ func (h *Handler) GetProduct(w http.ResponseWriter, r *http.Request) {
 
 // ListProducts handles GET /products
 func (h *Handler) ListProducts(w http.ResponseWriter, r *http.Request) {
-	page := 1
-	pageSize := 20
-
-	if p := r.URL.Query().Get("page"); p != "" {
-		if v, err := strconv.Atoi(p); err == nil {
-			page = v
-		}
-	}
-	if ps := r.URL.Query().Get("page_size"); ps != "" {
-		if v, err := strconv.Atoi(ps); err == nil {
-			pageSize = v
-		}
+	page, pageSize, err := parsePagination(r.URL.RawQuery)
+	if err != nil {
+		writeServiceError(w, err)
+		return
 	}
 
 	resp, err := h.service.ListProducts(r.Context(), page, pageSize)

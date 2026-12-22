@@ -1,12 +1,12 @@
 # Course-to-application learning tracker
 
-Updated 2026-12-02. Source: C:\Users\Rk\go\src\ordersys. Watching, having code and independently explaining it are separate milestones.
+Updated 2026-12-10. Source: C:\Users\Rk\go\src\ordersys. Watching, having code and independently explaining it are separate milestones.
 
 ## Learning agreement
 
 Default to Learning Mode: one concept, one code trace and one experiment in a small session. Ask the learner to predict the outcome before revealing it, then ask understanding questions one at a time and wait. Build Mode is explicitly requested for this account/UI slice. Debugging Mode uses hypotheses and evidence. Preserve existing work and architecture. Do not use employer code/data/credentials.
 
-Course source: https://github.com/shubhamscifi/backend_from_first_principles_notes. Notes and transcripts for Videos 5–7 were retrieved for this session. Videos 1–4 were reported watched in the previous session; their detailed lecture mapping remains pending. Authentication is Video 8 in that repository: the learner reports some exposure, not completion.
+Course source: https://github.com/shubhamscifi/backend_from_first_principles_notes. Notes and transcripts for Videos 5–7 were retrieved previously; notes and transcripts for Videos 8–11 were retrieved on 2026-12-10. Videos 1–4 were reported watched previously; their detailed lecture mapping remains pending. The learner now reports watching through Video 11. Current mode is Learning Mode: discuss the first requirement, invite a prediction/approach, then implement a small agreed change.
 
 | Video | Topic | Watched | Learning status |
 |---|---|---|---|
@@ -17,7 +17,10 @@ Course source: https://github.com/shubhamscifi/backend_from_first_principles_not
 | 5 | Understanding HTTP | Complete, user reported | App mapping prepared; learner experiments/revision pending |
 | 6 | Routing in Backend | Complete, user reported | Implemented in this slice; independent explanation pending |
 | 7 | Serialization and Deserialization | Complete, user reported | Implemented in this slice; independent explanation pending |
-| 8 | Authentication and Authorization | Partial exposure only | User explicitly requested account functionality; completion not assumed |
+| 8 | Authentication and Authorization | Complete, user reported | Session/RBAC implementation mapped; independent understanding pending |
+| 9 | Validations and Transformations | Complete, user reported | Phase 1 normalization/pagination implemented; learner exercises pending |
+| 10 | Controllers, Services, Repositories, Middleware and Request Context | Complete, user reported | Existing layers mapped; execution trace pending |
+| 11 | REST API Design | Complete, user reported | Contract gaps recorded; implementation decisions pending |
 
 ## Video 5 — Understanding HTTP
 
@@ -45,7 +48,7 @@ Concept mapping: common wire representation across languages, text vs binary for
 
 New auth boundary limits bodies, rejects malformed/trailing JSON and unknown fields, validates decoded values separately, and omits PasswordHash using json:"-". Tests verify no hash leakage and readable non-JSON errors; 204 responses have no JSON body. Decision: keep JSON/net/http instead of adding a serialization framework. Learner experiment: alter a JSON field/type and inspect the response; pending. Understanding gap: decoding is not validation or authorization. Revision: trace a JavaScript object to Go and back without memorizing framework APIs.
 
-## Account slice — partial Video 8 exposure, explicit Build Mode
+## 2026-12-02 account slice — historical record
 
 Implemented: username/email signup and login, bcrypt, MySQL-backed revocable opaque sessions, logout, signed-in password change, customer reads/admin writes, CSRF/origin checks, bounded request throttling, account UI/product list/detail/settings. Full flow and trade-offs are in AUTHENTICATION.md and ARCHITECTURE.md.
 
@@ -65,3 +68,31 @@ Checks: Go suite and vet passed, including an opt-in isolated MySQL migration/ac
 - Five revision questions: listed in AUTHENTICATION.md; ask only the first and wait.
 - Gaps: HTTP idempotence, validation vs decoding, CSRF, transaction/concurrent-login behavior, role boundaries.
 - Next session: run local MySQL, migrate, open UI and predict one experiment before execution. Start by tracing POST /api/v1/auth/login together. Do not mark mastery from passing tests.
+
+## 2026-12-10 — Videos 8–11 baseline and next slice
+
+Detailed source links, actual code mappings, classifications, proposed changes, experiments and revision questions: [VIDEO_08_11_REVIEW.md](VIDEO_08_11_REVIEW.md). This supersedes the earlier Video 8 watch status and resume point above.
+
+- Lectures completed: user reports watching through 11; understanding is unverified.
+- Concepts covered in review: session/RBAC decisions, input validation and normalization, layer boundaries, middleware/context propagation, resource/method contracts, pagination/filtering/sorting and idempotency.
+- Application locations: auth.Service and auth middleware/repository; product.Handler, Service, request Validate methods and MySQLRepository; main.newRouter.
+- Experiments performed: source inspection only. No new HTTP/database experiment or test execution in this session.
+- Features implemented: none in this review; learning/architecture documentation updated. Existing frontend/package-lock.json modification preserved.
+- Engineering decisions: preserve chi, MySQL and session auth; no JWT/OAuth rewrite or new framework. Start with one product validation exercise, then agree the fix before changing behavior.
+- Independent explanation target: distinguish decode/transform/validate; trace request context and errors across handler/service/repository; explain partial updates versus replacement and repeat-request effects.
+- Five revision questions: in the linked review, to be asked one at a time.
+- Pending gaps: learner prediction and implementation approach; focused tests; real request observation. Proposed REST and validation changes remain unimplemented.
+- Next action: predict the current result of an authenticated-admin product create request with a whitespace-only name, then trace and repair the relevant input path together.
+
+## 2026-12-10 — Phase 1 implementation (user requested phased work)
+
+- Concepts: normalization before validation, HTTP query conversion, defaults versus invalid values, defended service invariants, request context and early rejection.
+- Files/functions: product request Normalized/Validate methods; Service.CreateProduct/UpdateProduct/ListProducts; Handler.ListProducts; parsePagination/validatePagination; MySQLRepository.List.
+- Features: trim SKU/name/category, reject whitespace-only values, keep case/description formatting, validate Unicode character lengths, return 400 for invalid explicit pagination, guard offset overflow.
+- Decisions: normalize in services so non-HTTP callers get the same rules; parse HTTP strings in handlers; omitted query parameters keep defaults; no schema/auth/password-policy change. Existing partial-update behavior remains until the REST phase.
+- Experiments: focused automated HTTP/service tests; whitespace input, Unicode limits, normalized duplicate SKU, preserved optional update fields, invalid/duplicate pagination, overflow and no repository calls on invalid input. Learner-led Postman experiments remain pending.
+- Checks: focused product tests and vet passed in staging; go test ./... -count=1, go vet ./... and git diff --check passed in the local repo. The opt-in MySQL integration test was skipped because MYSQL_TEST_DSN was not supplied; no new real-DB verification is claimed.
+- Independent explanation target: how a string query becomes a validated integer, why trim precedes required-field validation, and why errors return before SQL.
+- Five revision questions: (1) Why normalize before validating? (2) Why distinguish omitted page from page=abc? (3) Why keep checks in the service? (4) What happens to omitted update fields? (5) Which layer selects HTTP 400?
+- Gaps: learner reasoning/predictions not yet assessed; shared strict JSON and REST contract work pending.
+- Next phase: reusable strict JSON decoding for auth/products, with focused malformed/type/trailing/unknown/oversized/null tests. Preserve existing auth behavior.

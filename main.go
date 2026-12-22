@@ -37,10 +37,8 @@ func main() {
 	authRepo := auth.NewMySQLRepository(db)
 	authService := auth.NewService(authRepo)
 	secureCookie := os.Getenv("AUTH_COOKIE_SECURE") != "false"
-	appOrigin := os.Getenv("APP_ORIGIN")
-	if appOrigin == "" {
-		appOrigin = "http://localhost:5173"
-	}
+	appOrigin := configuredAppOrigin()
+	log.Printf("Allowed frontend origin: %s", appOrigin)
 	authHandler := auth.NewHandler(authService, secureCookie)
 
 	// -------------------------------------------------------------------------
@@ -48,6 +46,13 @@ func main() {
 	// -------------------------------------------------------------------------
 	r := newRouter(productHandler, authHandler, appOrigin)
 	runServer(r)
+}
+
+func configuredAppOrigin() string {
+	if origin := os.Getenv("APP_ORIGIN"); origin != "" {
+		return origin
+	}
+	return "http://localhost:5174"
 }
 
 func newRouter(productHandler *product.Handler, authHandler *auth.Handler, appOrigin string) http.Handler {

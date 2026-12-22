@@ -9,7 +9,7 @@ cd C:\Users\Rk\go\src\ordersys
 $env:DATABASE_DSN='root:@tcp(127.0.0.1:3307)/ordersys?parseTime=true&multiStatements=true'
 go run ./cmd/migrate up
 $env:AUTH_COOKIE_SECURE='false' # localhost HTTP only
-$env:APP_ORIGIN='http://localhost:5173'
+$env:APP_ORIGIN='http://localhost:5174'
 go run .
 # In a second terminal:
 cd C:\Users\Rk\go\src\ordersys\frontend
@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. Create an account, then sign in with username or email. For HTTPS deployment, leave AUTH_COOKIE_SECURE unset (Secure defaults true), set APP_ORIGIN to the exact public origin, and use a reverse proxy serving the UI and API on the same origin. Do not enable credentialed CORS for untrusted origins. Vite's dev proxy keeps browser requests same-origin.
+Open http://localhost:5174. Create an account, then sign in with username or email. For HTTPS deployment, leave AUTH_COOKIE_SECURE unset (Secure defaults true), set APP_ORIGIN to the exact public origin, and use a reverse proxy serving the UI and API on the same origin. Do not enable credentialed CORS for untrusted origins. Vite's dev proxy keeps browser requests same-origin.
 
 Migration 003 adds a nullable, unique username and auth_sessions; existing accounts retain email login. Migration 002 creates users if it has not yet been applied. The migration tool now creates the named database before selecting it. MySQL DDL can implicitly commit: do not assume a failed schema migration rolls back atomically. Back up non-disposable data before schema changes; do not use `down` for a routine start (the existing tool rolls back all versions).
 
